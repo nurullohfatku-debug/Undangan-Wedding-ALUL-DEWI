@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { Inter, Cormorant_Garamond } from "next/font/google";
+import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const cormorant = Cormorant_Garamond({ 
+  subsets: ["latin"], 
+  weight: ["300", "400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant"
+});
+
+export const metadata: Metadata = {
+  title: "Pernikahan Aris & Sarah",
+  description: "Undangan Pernikahan Aris Setiawan & Sarah Amelia - 05 & 06 Juni 2024",
+  openGraph: {
+    title: "Pernikahan Aris & Sarah",
+    description: "Mohon doa restu atas pernikahan kami.",
+    images: ["https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=1200&auto=format&fit=crop"],
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="id">
+      <body className={`${inter.variable} ${cormorant.variable} font-sans`}>
+        {children}
+      </body>
+    </html>
+  );
+}

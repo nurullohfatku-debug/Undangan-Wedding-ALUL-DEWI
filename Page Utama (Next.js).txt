@@ -1,0 +1,165 @@
+"use client";
+
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Heart, Calendar, MapPin, Music, Pause, Play, 
+  Send, Copy, Check, Clock, Users, Sparkles, 
+  Camera, Gift, Info 
+} from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { 
+  getFirestore, collection, addDoc, onSnapshot, 
+  query, serverTimestamp 
+} from 'firebase/firestore';
+
+// Firebase Setup (Ganti dengan config Anda sendiri nanti)
+const firebaseConfig = JSON.parse(process.env.NEXT_PUBLIC_FIREBASE_CONFIG || '{}');
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const MUSIC_URL = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
+const HERO_IMG = "https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2000&auto=format&fit=crop";
+
+export default function WeddingPage() {
+  const [showInvitation, setShowInvitation] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    signInAnonymously(auth).catch(console.error);
+    return onAuthStateChanged(auth, setUser);
+  }, []);
+
+  const handleOpen = () => {
+    setShowInvitation(true);
+    setIsPlaying(true);
+    audioRef.current?.play();
+  };
+
+  return (
+    <main className="min-h-screen bg-[#FDFCF8] text-[#4A0404] selection:bg-maroon/20 overflow-x-hidden">
+      <audio ref={audioRef} src={MUSIC_URL} loop />
+
+      {/* 1. OVERLAY PEMBUKA */}
+      <AnimatePresence>
+        {!showInvitation && (
+          <motion.div 
+            exit={{ y: '-100%' }}
+            transition={{ duration: 1.2, ease: [0.65, 0, 0.35, 1] }}
+            className="fixed inset-0 z-[100] bg-[#4A0404] flex flex-col items-center justify-center text-center px-6 text-[#FDFCF8]"
+          >
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="mb-8">
+              <Heart className="w-12 h-12 text-[#D4AF37] fill-[#D4AF37]" />
+            </motion.div>
+            <h1 className="text-5xl md:text-7xl font-serif mb-12 italic">Aris & Sarah</h1>
+            <button onClick={handleOpen} className="px-10 py-4 bg-[#FDFCF8] text-[#4A0404] rounded-full text-sm tracking-widest uppercase font-bold shadow-2xl hover:bg-[#D4AF37] transition-all">
+              Buka Undangan
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 2. FLOATING MUSIC */}
+      {showInvitation && (
+        <button onClick={() => { isPlaying ? audioRef.current?.pause() : audioRef.current?.play(); setIsPlaying(!isPlaying); }} 
+          className="fixed bottom-6 right-6 z-50 bg-[#800000] p-4 rounded-full text-white shadow-lg">
+          {isPlaying ? <Pause size={20} className="animate-pulse" /> : <Play size={20} />}
+        </button>
+      )}
+
+      {/* 3. CONTENT SECTIONS */}
+      <div className={showInvitation ? 'block' : 'hidden'}>
+        {/* HERO */}
+        <section className="relative h-screen flex items-center justify-center text-center text-white">
+          <div className="absolute inset-0 bg-black/40 z-10" />
+          <img src={HERO_IMG} className="absolute inset-0 w-full h-full object-cover" alt="Hero" />
+          <div className="relative z-30 px-6">
+            <h2 className="text-7xl md:text-9xl font-serif mb-6">Aris & Sarah</h2>
+            <p className="text-lg md:text-2xl font-serif italic opacity-80">05 - 06 Juni 2024</p>
+          </div>
+        </section>
+
+        {/* COUNTDOWN */}
+        <section className="py-24 bg-[#FDFCF8] text-center">
+          <h3 className="text-maroon font-serif italic text-2xl mb-12">Menghitung Hari Bahagia</h3>
+          <div className="flex justify-around max-w-4xl mx-auto px-4">
+             <div className="flex flex-col"><span className="text-5xl font-serif text-[#800000]">00</span><span className="text-[10px] uppercase opacity-50">Hari</span></div>
+             <div className="flex flex-col"><span className="text-5xl font-serif text-[#800000]">00</span><span className="text-[10px] uppercase opacity-50">Jam</span></div>
+             <div className="flex flex-col"><span className="text-5xl font-serif text-[#800000]">00</span><span className="text-[10px] uppercase opacity-50">Menit</span></div>
+             <div className="flex flex-col"><span className="text-5xl font-serif text-[#800000]">00</span><span className="text-[10px] uppercase opacity-50">Detik</span></div>
+          </div>
+        </section>
+
+        {/* RSVP & AI FORMATTER */}
+        <section className="py-24 bg-stone-100 px-6">
+          <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12">
+            <RsvpForm />
+            <WishList user={user} />
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function RsvpForm() {
+  const [wish, setWish] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const formatWithAI = async () => {
+    if (!wish) return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/format-wish', {
+        method: 'POST',
+        body: JSON.stringify({ wish })
+      });
+      const data = await res.json();
+      setWish(data.result);
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-3xl font-serif italic text-[#800000]">Kirim Ucapan</h2>
+      <input className="w-full p-4 rounded-xl border border-stone-200" placeholder="Nama Anda" />
+      <div className="relative">
+        <textarea value={wish} onChange={(e) => setWish(e.target.value)} className="w-full p-4 rounded-xl border border-stone-200 h-32" placeholder="Tulis ucapan..." />
+        <button onClick={formatWithAI} disabled={loading} className="absolute bottom-4 right-4 bg-[#800000] text-white p-2 rounded-full shadow-lg">
+          {loading ? <Clock className="animate-spin" size={16} /> : <Sparkles size={16} />}
+        </button>
+      </div>
+      <button className="w-full bg-[#800000] text-white py-4 rounded-xl font-bold uppercase tracking-widest text-xs">Kirim</button>
+    </div>
+  );
+}
+
+function WishList({ user }: { user: any }) {
+  const [wishes, setWishes] = useState<any[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, 'wishes'));
+    return onSnapshot(q, (snapshot) => {
+      setWishes(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+  }, [user]);
+
+  return (
+    <div className="bg-white p-6 rounded-2xl h-[400px] overflow-y-auto">
+      <h3 className="text-xs font-bold uppercase tracking-widest text-[#800000] mb-4">Wishlist</h3>
+      <div className="space-y-4">
+        {wishes.map(w => (
+          <div key={w.id} className="border-b border-stone-100 pb-4">
+            <p className="font-serif italic text-stone-600">"{w.wish}"</p>
+            <p className="text-[10px] uppercase font-bold text-stone-300 mt-2">— {w.name || 'Anonim'}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
